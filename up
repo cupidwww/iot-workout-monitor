@@ -1,0 +1,1 @@
+arduino-cli compile --upload -p /dev/cu.usbmodem101 --fqbn arduino:samd:mkrwifi1010 . 
