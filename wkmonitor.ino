@@ -19,6 +19,7 @@ unsigned long last = 0;
 unsigned long lastDht = 0;
 unsigned long lastMic = 0;
 unsigned long lastCo2 = 0;
+unsigned long lastBtnPressed = 0;
 
 short number = 0;
 float temp = 0.0f;
@@ -110,6 +111,12 @@ void micTask() {
         micPeak = max(micPeak, micMax - micMin);
         resetMicWindow();
     }
+
+    // avoid clicking events too fast
+    if (digitalRead(BUTTON_PIN) == LOW && (millis() - lastBtnPressed) >= 500) {
+        nextCtx(); // update display context
+        lastBtnPressed = millis();
+    }
 }
 
 void displayTask() {
@@ -126,7 +133,7 @@ void displayTask() {
     dispA.setCursor(0, 0);
     dispA.print("Humidity");
     moveToLine(&dispA, 1);
-    dispA.print(String() + humid + " %");
+    dispA.print(String() + String(co2_humid, 2) + " %");
     moveToLine(&dispA, 2);
     dispA.print("B: " + String(batV, 2) + " V");
     
@@ -139,7 +146,7 @@ void displayTask() {
     dispB.setCursor(0, 0);
     dispB.print("Temperature");
     moveToLine(&dispB, 1);
-    dispB.print(String() + temp + " C");
+    dispB.print(String() + String(co2_temp, 2) + " C");
     if (co2HasSample) {
         moveToLine(&dispB, 2);
         dispB.print(String("CO2: ") + String(co2, 2) + String(" ppm"));
@@ -154,14 +161,11 @@ void displayTask() {
 
     // after display task
     // context update
-    if (digitalRead(BUTTON_PIN) == LOW) {
-        number += 1;
-    }
     lastMic = millis();
 }
 
 Task taskList[] = {
-    { micTask, 0, 0},
+    { micTask, 0, 0 },
     { dhtTask, DHT_REFRESH_TIME, 0 },
     { readCo2, CO2_REFRESH_TIME, 0 },
     { displayTask, REFRESH_TIME, 0 }
