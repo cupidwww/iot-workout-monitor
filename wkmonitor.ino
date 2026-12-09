@@ -20,6 +20,16 @@ unsigned long lastDht = 0;
 unsigned long lastMic = 0;
 unsigned long lastCo2 = 0;
 
+short number = 0;
+float temp = 0.0f;
+float humid = 0.0f;
+float batV = 0.0f;
+int micPeak = 0;
+int micPeakDisplay = 0;
+float co2, co2_temp, co2_humid;
+bool co2HasSample = false;
+float co2Record, co2Rate;
+
 bool isTimeToRun(Task *task) {
     return (millis() - task->lastExec) >= task->period;
 }
@@ -59,15 +69,6 @@ void setup() {
     analogReadResolution(ANALOG_PIN_RESOLUTION);
 }
 
-short number = 0;
-float temp = 0.0f;
-float humid = 0.0f;
-float batV = 0.0f;
-int micPeak = 0;
-int micPeakDisplay = 0;
-float co2, co2_temp, co2_humid;
-bool co2HasSample = false;
-
 void resetMicWindow() {
     micMax = 0;
     micMin = (1 << ANALOG_PIN_RESOLUTION) - 1;
@@ -83,7 +84,9 @@ void readCo2() {
     if (scd30.readMeasurementData(rc, rt, rh) != 0) {
         return;
     }
+    co2Record = co2;
     co2 = rc;
+    co2Rate = (co2 - co2Record) / 2.5;
     co2_temp = rt;
     co2_humid = rh;
     co2HasSample = true;
@@ -139,7 +142,9 @@ void displayTask() {
     dispB.print(String() + temp + " C");
     if (co2HasSample) {
         moveToLine(&dispB, 2);
-        dispB.print(String("CO2: ") + String(co2, 2));
+        dispB.print(String("CO2: ") + String(co2, 2) + String(" ppm"));
+        moveToLine(&dispB, 3);
+        dispB.print(String("Rate: ") + String(co2Rate, 2) + String(" ppm/s"));
         //co2HasSample = false;
     } else {
         moveToLine(&dispB, 2);
