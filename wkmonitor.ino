@@ -5,27 +5,10 @@
 
 #include "display.h"
 #include "task.h"
+#include "predefined.h"
 
-#define BUS_CLOCK 400000
-#define REFRESH_TIME 500
-#define DHT_REFRESH_TIME 2100
-#define CO2_REFRESH_TIME 5000
-
-#define BUTTON_PIN 3
-#define DHT_PIN 2
-
-#define ANALOG_PIN_RESOLUTION 12 // 2 >> 12 - 1 = 4095
-
-#define MIC_PIN A1
-#define MIC_SAMPLE_WINDOW 25
 int micMin = (1 << ANALOG_PIN_RESOLUTION) - 1;
 int micMax = 0;
-
-// Definition guard from Sensirion SCD30 driver's repo
-#ifdef NO_ERROR
-#undef NO_ERROR
-#endif
-#define NO_ERROR 0
 
 DHT dht(DHT_PIN, DHT22);
 
