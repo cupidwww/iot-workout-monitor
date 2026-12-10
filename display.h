@@ -29,7 +29,7 @@ void setupDisp(U8G2 *device) {
     device->begin();
     device->setFontPosTop();
     device->clearBuffer();
-    device->setFont(u8g2_font_bytesize_te);
+    device->setFont(u8g2_font_bytesize_tf);
     fontMaxHeight = device->getAscent() - device->getDescent();
 }
 
