@@ -7,6 +7,10 @@
 #define CO2_REFRESH_TIME 2500
 #define MIC_SAMPLE_WINDOW 25
 
+#define IDLE_FRAME_MARGIN 2
+#define IDLE_FRAME_RADIUS 4
+#define IDLE_LINE_GAP 4
+
 #define BUTTON_PIN 3
 #define DHT_PIN 2
 #define MIC_PIN A1

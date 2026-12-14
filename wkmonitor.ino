@@ -6,6 +6,7 @@
 #include "display.h"
 #include "task.h"
 #include "predefined.h"
+#include "datetime.h"
 
 int micMin = (1 << ANALOG_PIN_RESOLUTION) - 1;
 int micMax = 0;
@@ -43,8 +44,9 @@ void setup() {
 
     // Display
     dispA.setBusClock(BUS_CLOCK);
-    setupDisp(&dispA);
-    setupDisp(&dispB);
+    setupDisp(&dispACtx);
+    setupDisp(&dispBCtx);
+    setupClock();
     
     // co2 sensor
     scd30.begin(Wire, SCD30_I2C_ADDR_61);
@@ -128,36 +130,38 @@ void displayTask() {
     micPeakDisplay = micPeak;
     micPeak = 0;
 
-    // now display
-    dispA.clearBuffer();
-    dispA.setCursor(0, 0);
-    dispA.print("Humidity");
-    moveToLine(&dispA, 1);
-    dispA.print(String() + String(co2_humid, 2) + " %");
-    moveToLine(&dispA, 2);
-    dispA.print("B: " + String(batV, 2) + " V");
-    
-    moveToLine(&dispA, 3);
-    dispA.print(String("Mic: ") + String(micPeakDisplay));
+    DispCtx *da = &dispACtx;
+    DispCtx *db = &dispBCtx;
+    DateTime dt;
+    int8_t textTop;
+    switch (ctx) {
+    case CTX_IDLE:
+        getDateTime(&dt);
+        clear(da);
+        roundFrame(da, IDLE_FRAME_MARGIN, IDLE_FRAME_RADIUS);
+        textTop = (H - 2 * da->fontMaxHeight - IDLE_LINE_GAP) / 2;
+        printCenter(da, textTop, formatTime(&dt));
+        printCenter(da, textTop + da->fontMaxHeight + IDLE_LINE_GAP, formatDate(&dt));
+        send(da);
 
-    dispA.sendBuffer();
-
-    dispB.clearBuffer();
-    dispB.setCursor(0, 0);
-    dispB.print("Temperature");
-    moveToLine(&dispB, 1);
-    dispB.print(String() + String(co2_temp, 2) + " C");
-    if (co2HasSample) {
-        moveToLine(&dispB, 2);
-        dispB.print(String("CO2: ") + String(co2, 2) + String(" ppm"));
-        moveToLine(&dispB, 3);
-        dispB.print(String("Rate: ") + String(co2Rate, 2) + String(" ppm/s"));
-        //co2HasSample = false;
-    } else {
-        moveToLine(&dispB, 2);
-        dispB.print("CO2: Measuring...");
+        clear(db);
+        printLine(db, String("T: ") + String(co2_temp, 0) + " C  H: " + String(co2_humid, 0) + " %");
+        if (co2HasSample) {
+            printLine(db, String("CO2: ") + String(co2, 0) + " ppm");
+        } else {
+            printLine(db, "CO2: Measuring...");
+        }
+        printLine(db, "Mic: connected");
+        send(db);
+        break;
+    case CTX_STARTED:
+        clear(&dispACtx);
+        printLine(&dispACtx, String("started"));
+        send(&dispACtx);
+        break;
+    case CTX_ENDED:
+        break;
     }
-    dispB.sendBuffer();
 
     // after display task
     // context update
