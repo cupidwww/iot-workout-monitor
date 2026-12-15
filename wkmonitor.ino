@@ -34,6 +34,7 @@ bool co2HasSample = false;
 float co2Record, co2Rate;
 Effort effort;
 CurveBuf co2Curve;
+DateTime endDt;
 
 bool isTimeToRun(Task *task) {
     return (millis() - task->lastExec) >= task->period;
@@ -99,7 +100,7 @@ void readCo2() {
     lastCo2 = millis();
     pushCo2(&effort, co2);
     if (ctx == CTX_STARTED) {
-        addKcal(&effort);
+        accumulate(&effort);
         pushCurve(&co2Curve, co2);
     }
 }
@@ -128,6 +129,9 @@ void micTask() {
         if (ctx == CTX_STARTED) {
             startEffort(&effort);
             resetCurve(&co2Curve, CO2_CURVE_SPAN);
+        } else if (ctx == CTX_ENDED) {
+            endEffort(&effort);
+            getDateTime(&endDt);
         }
         lastBtnPressed = millis();
     }
@@ -146,6 +150,7 @@ void displayTask() {
     DispCtx *db = &dispBCtx;
     DateTime dt;
     int8_t textTop;
+    float metsAvg;
     switch (ctx) {
     case CTX_IDLE:
         clear(da);
@@ -160,7 +165,7 @@ void displayTask() {
 
         getDateTime(&dt);
         clear(db);
-        roundFrame(db, IDLE_FRAME_MARGIN, IDLE_FRAME_RADIUS);
+        roundFrame(db, IDLE_FRAME_MARGIN, FRAME_RADIUS);
         textTop = (H - 2 * db->fontMaxHeight - LINE_GAP) / 2;
         printCenter(db, textTop, formatTime(&dt));
         printCenter(db, textTop + db->fontMaxHeight + LINE_GAP, formatDate(&dt));
@@ -176,12 +181,22 @@ void displayTask() {
         clear(db);
         printCenter(db, 2, "EXERCISING");
         printCenter(db, 2 + db->fontMaxHeight + LINE_GAP, formatElapsed(millis() - effort.startTime));
-        setFont(db, FONT_SMALL);
-        printCenter(db, H - db->fontMaxHeight, String("Estimated Effort (METs): ") + (effort.hasGen ? String(effort.mets, 1) : String("--")));
-        setFont(db, FONT_NORMAL);
+        printCenter(db, H - db->fontMaxHeight, String("METs: ") + (effort.hasGen ? String(effort.mets, 1) : String("--")));
         send(db);
         break;
     case CTX_ENDED:
+        clear(da);
+        printLine(da, formatDateNum(&endDt) + " " + formatTime(&endDt));
+        printLine(da, String("Kcal: ") + String(effort.kcal, 1));
+        metsAvg = effort.metsCount > 0 ? effort.metsSum / effort.metsCount : 0;
+        printLine(da, String("METs avg: ") + (effort.metsCount > 0 ? String(metsAvg, 1) : String("--")));
+        send(da);
+
+        clear(db);
+        printCenter(db, 2, "SESSION ENDED");
+        textTop = 2 + db->fontMaxHeight + LINE_GAP;
+        printBoxed(db, textTop + (H - textTop - db->fontMaxHeight - 2 * BOX_PADDING) / 2, formatElapsed(effort.endTime - effort.startTime), BOX_PADDING, FRAME_RADIUS);
+        send(db);
         break;
     }
 

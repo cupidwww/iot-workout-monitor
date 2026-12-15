@@ -10,7 +10,6 @@
 #define S_DA 5
 
 #define FONT_NORMAL u8g2_font_bytesize_tf
-#define FONT_SMALL u8g2_font_4x6_tf
 
 U8G2_SSD1306_128X64_NONAME_F_HW_I2C dispA(U8G2_R0, U8X8_PIN_NONE);
 U8G2_SSD1306_128X64_NONAME_F_SW_I2C dispB(U8G2_R0, S_CL, S_DA, U8X8_PIN_NONE);
@@ -111,15 +110,17 @@ void drawCurve(DispCtx *dispCtx, CurveBuf *curve, int8_t top, int8_t bottom) {
     if (curve->len > 0) hCurve(dispCtx, yArray, curve->len);
 }
 
-void setFont(DispCtx *dispCtx, const uint8_t *font) {
-    dispCtx->display->setFont(font);
-    dispCtx->fontMaxHeight = dispCtx->display->getAscent() - dispCtx->display->getDescent();
-}
-
 void printCenter(DispCtx *dispCtx, int8_t y, String str) {
     U8G2 *d = dispCtx->display;
     d->setCursor((W - d->getStrWidth(str.c_str())) / 2, y);
     d->print(str);
+}
+
+// y = top of the box
+void printBoxed(DispCtx *dispCtx, int8_t y, String str, int8_t padding, int8_t radius) {
+    int8_t w = dispCtx->display->getStrWidth(str.c_str()) + 2 * padding;
+    dispCtx->display->drawRFrame((W - w) / 2, y, w, dispCtx->fontMaxHeight + 2 * padding, radius);
+    printCenter(dispCtx, y + padding, str);
 }
 
 void roundFrame(DispCtx *dispCtx, int8_t margin, int8_t radius) {

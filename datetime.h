@@ -71,6 +71,13 @@ String formatElapsed(unsigned long ms) {
     return String(buf);
 }
 
+// "2026/12/15"
+String formatDateNum(DateTime *dt) {
+    char buf[11];
+    snprintf(buf, sizeof(buf), "%04d/%02d/%02d", dt->year, dt->month + 1, dt->day);
+    return String(buf);
+}
+
 // "Oct 20 2026"
 String formatDate(DateTime *dt) {
     return String(MONTH_NAMES).substring(dt->month * 3, dt->month * 3 + 3) + " " + String(dt->day) + " " + String(dt->year);

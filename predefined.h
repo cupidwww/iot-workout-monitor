@@ -8,7 +8,8 @@
 #define MIC_SAMPLE_WINDOW 25
 
 #define IDLE_FRAME_MARGIN 2
-#define IDLE_FRAME_RADIUS 4
+#define FRAME_RADIUS 4
+#define BOX_PADDING 4
 #define LINE_GAP 4
 #define CURVE_GAP 2
 

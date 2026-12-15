@@ -17,7 +17,10 @@ struct Effort {
     float co2Gen; // G, L/min
     float mets;
     float kcal;
+    float metsSum;
+    int16_t metsCount;
     unsigned long startTime;
+    unsigned long endTime;
     unsigned long lastKcalTime;
 };
 
@@ -64,15 +67,24 @@ void pushCo2(Effort *e, float ppm) {
 
 void startEffort(Effort *e) {
     e->kcal = 0;
+    e->metsSum = 0;
+    e->metsCount = 0;
     e->startTime = millis();
     e->lastKcalTime = e->startTime;
 }
 
-void addKcal(Effort *e) {
+void endEffort(Effort *e) {
+    e->endTime = millis();
+}
+
+// kcal and METs average over the session
+void accumulate(Effort *e) {
     unsigned long now = millis();
     if (e->hasGen) {
         // O2 = VCO2 / RER, kcal/min = 4.9 * O2
         e->kcal += KCAL_PER_L_O2 * e->co2Gen / RER * (now - e->lastKcalTime) / 60000.0f;
+        e->metsSum += e->mets;
+        e->metsCount++;
     }
     e->lastKcalTime = now;
 }
