@@ -67,10 +67,13 @@ void pixel(DispCtx *dispCtx, int8_t x, int8_t y) {
     dispCtx->display->drawPixel(x, y);
 }
 
-void hCurve(DispCtx *dispCtx, int8_t *yArray, int16_t len = W) {
-    if (len == 1) pixel(dispCtx, 0, yArray[0]);
-    for (int16_t i = 1; i < len; ++i) {
-        dispCtx->display->drawLine(i - 1, yArray[i - 1], i, yArray[i]);
+// bold: extra px drawn above and below
+void hCurve(DispCtx *dispCtx, int8_t *yArray, int16_t len = W, int8_t bold = 0) {
+    for (int8_t d = -bold; d <= bold; ++d) {
+        if (len == 1) pixel(dispCtx, 0, yArray[0] + d);
+        for (int16_t i = 1; i < len; ++i) {
+            dispCtx->display->drawLine(i - 1, yArray[i - 1] + d, i, yArray[i] + d);
+        }
     }
 }
 
@@ -102,12 +105,12 @@ void pushCurve(CurveBuf *curve, float v) {
     curve->high = max(curve->high, v);
 }
 
-void drawCurve(DispCtx *dispCtx, CurveBuf *curve, int8_t top, int8_t bottom) {
+void drawCurve(DispCtx *dispCtx, CurveBuf *curve, int8_t top, int8_t bottom, int8_t bold = 0) {
     int8_t yArray[W];
     for (int16_t i = 0; i < curve->len; ++i) {
         yArray[i] = bottom - (curve->values[i] - curve->low) / (curve->high - curve->low) * (bottom - top);
     }
-    if (curve->len > 0) hCurve(dispCtx, yArray, curve->len);
+    if (curve->len > 0) hCurve(dispCtx, yArray, curve->len, bold);
 }
 
 void printCenter(DispCtx *dispCtx, int8_t y, String str) {

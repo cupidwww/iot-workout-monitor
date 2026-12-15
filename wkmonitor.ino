@@ -35,6 +35,9 @@ float co2Record, co2Rate;
 Effort effort;
 CurveBuf co2Curve;
 DateTime endDt;
+float micAvg = 0.0f;
+unsigned long lastBeat = 0;
+bool beat = false; // disp A
 
 bool isTimeToRun(Task *task) {
     return (millis() - task->lastExec) >= task->period;
@@ -51,7 +54,7 @@ void setup() {
     setupDisp(&dispACtx);
     setupDisp(&dispBCtx);
     setupClock();
-    
+
     // co2 sensor
     scd30.begin(Wire, SCD30_I2C_ADDR_61);
     scd30.stopPeriodicMeasurement();
@@ -110,8 +113,16 @@ void dhtTask() {
     humid = dht.readHumidity();
     lastDht = millis();
     // update battery, reduce func call
-    batV = analogRead(ADC_BATTERY) * 4.3f / 4095.0f;        
+    batV = analogRead(ADC_BATTERY) * 4.3f / 4095.0f;
     resetMicWindow();
+}
+
+void detectBeat(int p2p) {
+    if (p2p > micAvg * BEAT_RATIO && p2p > BEAT_MIN_P2P && millis() - lastBeat > BEAT_MIN_INTERVAL) {
+        beat = true;
+        lastBeat = millis();
+    }
+    micAvg += (p2p - micAvg) * BEAT_AVG_ALPHA;
 }
 
 void micTask() {
@@ -120,6 +131,7 @@ void micTask() {
     if (micRead > micMax) micMax = micRead;
     if (millis() - lastMic > MIC_SAMPLE_WINDOW) {
         micPeak = max(micPeak, micMax - micMin);
+        detectBeat(micMax - micMin);
         resetMicWindow();
     }
 
@@ -137,7 +149,7 @@ void micTask() {
     }
 }
 
-void displayTask() {
+void displayATask() {
     // before display
     last = millis();
     // mic context
@@ -147,13 +159,10 @@ void displayTask() {
     micPeak = 0;
 
     DispCtx *da = &dispACtx;
-    DispCtx *db = &dispBCtx;
-    DateTime dt;
-    int8_t textTop;
     float metsAvg;
+    clear(da);
     switch (ctx) {
     case CTX_IDLE:
-        clear(da);
         printLine(da, String("T: ") + String(co2_temp, 0) + " C  H: " + String(co2_humid, 0) + " %");
         if (co2HasSample) {
             printLine(da, String("CO2: ") + String(co2, 0) + " ppm");
@@ -161,47 +170,54 @@ void displayTask() {
             printLine(da, "CO2: Measuring...");
         }
         printLine(da, "Mic: connected");
-        send(da);
-
-        getDateTime(&dt);
-        clear(db);
-        roundFrame(db, IDLE_FRAME_MARGIN, FRAME_RADIUS);
-        textTop = (H - 2 * db->fontMaxHeight - LINE_GAP) / 2;
-        printCenter(db, textTop, formatTime(&dt));
-        printCenter(db, textTop + db->fontMaxHeight + LINE_GAP, formatDate(&dt));
-        send(db);
         break;
     case CTX_STARTED:
-        clear(da);
         printLine(da, String("CO2: ") + String(co2, 0) + " ppm");
         printLine(da, String("Kcal: ") + String(effort.kcal, 1));
-        drawCurve(da, &co2Curve, da->currentLine * da->fontMaxHeight + 2 + CURVE_GAP, H - 1);
-        send(da);
-
-        clear(db);
-        printCenter(db, 2, "EXERCISING");
-        printCenter(db, 2 + db->fontMaxHeight + LINE_GAP, formatElapsed(millis() - effort.startTime));
-        printCenter(db, H - db->fontMaxHeight, String("METs: ") + (effort.hasGen ? String(effort.mets, 1) : String("--")));
-        send(db);
+        drawCurve(da, &co2Curve, da->currentLine * da->fontMaxHeight + 2 + CURVE_GAP, H - 1, beat ? CURVE_BOLD : 0);
         break;
     case CTX_ENDED:
-        clear(da);
         printLine(da, formatDateNum(&endDt) + " " + formatTime(&endDt));
         printLine(da, String("Kcal: ") + String(effort.kcal, 1));
         metsAvg = effort.metsCount > 0 ? effort.metsSum / effort.metsCount : 0;
         printLine(da, String("METs avg: ") + (effort.metsCount > 0 ? String(metsAvg, 1) : String("--")));
-        send(da);
-
-        clear(db);
-        printCenter(db, 2, "SESSION ENDED");
-        textTop = 2 + db->fontMaxHeight + LINE_GAP;
-        printBoxed(db, textTop + (H - textTop - db->fontMaxHeight - 2 * BOX_PADDING) / 2, formatElapsed(effort.endTime - effort.startTime), BOX_PADDING, FRAME_RADIUS);
-        send(db);
         break;
     }
+    send(da);
+    beat = false;
 
     // after display task
     // context update
+    lastMic = millis();
+}
+
+void displayBTask() {
+    resetMicWindow();
+
+    DispCtx *db = &dispBCtx;
+    DateTime dt;
+    int8_t textTop;
+    clear(db);
+    switch (ctx) {
+    case CTX_IDLE:
+        getDateTime(&dt);
+        roundFrame(db, IDLE_FRAME_MARGIN, FRAME_RADIUS);
+        textTop = (H - 2 * db->fontMaxHeight - LINE_GAP) / 2;
+        printCenter(db, textTop, formatTime(&dt));
+        printCenter(db, textTop + db->fontMaxHeight + LINE_GAP, formatDate(&dt));
+        break;
+    case CTX_STARTED:
+        printCenter(db, 2, "EXERCISING");
+        printCenter(db, 2 + db->fontMaxHeight + LINE_GAP, formatElapsed(millis() - effort.startTime));
+        printCenter(db, H - db->fontMaxHeight, String("METs: ") + (effort.hasGen ? String(effort.mets, 1) : String("--")));
+        break;
+    case CTX_ENDED:
+        printCenter(db, 2, "SESSION ENDED");
+        textTop = 2 + db->fontMaxHeight + LINE_GAP;
+        printBoxed(db, textTop + (H - textTop - db->fontMaxHeight - 2 * BOX_PADDING) / 2, formatElapsed(effort.endTime - effort.startTime), BOX_PADDING, FRAME_RADIUS);
+        break;
+    }
+    send(db);
     lastMic = millis();
 }
 
@@ -209,7 +225,8 @@ Task taskList[] = {
     { micTask, 0, 0 },
     { dhtTask, DHT_REFRESH_TIME, 0 },
     { readCo2, CO2_REFRESH_TIME, 0 },
-    { displayTask, REFRESH_TIME, 0 }
+    { displayATask, REFRESH_TIME_A, 0 },
+    { displayBTask, REFRESH_TIME_B, 0 }
 };
 
 void loop() {

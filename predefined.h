@@ -2,7 +2,8 @@
 #define PREDEFINED_H
 
 #define BUS_CLOCK 400000
-#define REFRESH_TIME 500
+#define REFRESH_TIME_A 100
+#define REFRESH_TIME_B 500
 #define DHT_REFRESH_TIME 2100
 #define CO2_REFRESH_TIME 2500
 #define MIC_SAMPLE_WINDOW 25
@@ -12,6 +13,7 @@
 #define BOX_PADDING 4
 #define LINE_GAP 4
 #define CURVE_GAP 2
+#define CURVE_BOLD 1
 
 // effort estimation
 #define ROOM_VOLUME 30.0f // m3
@@ -24,6 +26,12 @@
 #define CO2_MIN_SAMPLES 5
 #define CO2_BUF_SIZE 32
 #define CO2_CURVE_SPAN 1000.0f // ppm
+
+// beat detection
+#define BEAT_RATIO 1.5f // if p2p > average * ratio
+#define BEAT_MIN_P2P 50
+#define BEAT_MIN_INTERVAL 150 // ms
+#define BEAT_AVG_ALPHA 0.02f
 
 #define BUTTON_PIN 3
 #define DHT_PIN 2
