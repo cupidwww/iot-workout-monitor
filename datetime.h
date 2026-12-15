@@ -64,6 +64,13 @@ String formatTime(DateTime *dt) {
     return String(buf);
 }
 
+// "MM:SS"
+String formatElapsed(unsigned long ms) {
+    char buf[12];
+    snprintf(buf, sizeof(buf), "%02lu:%02lu", ms / 60000, ms / 1000 % 60);
+    return String(buf);
+}
+
 // "Oct 20 2026"
 String formatDate(DateTime *dt) {
     return String(MONTH_NAMES).substring(dt->month * 3, dt->month * 3 + 3) + " " + String(dt->day) + " " + String(dt->year);

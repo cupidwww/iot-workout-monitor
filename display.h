@@ -9,6 +9,9 @@
 #define S_CL 4
 #define S_DA 5
 
+#define FONT_NORMAL u8g2_font_bytesize_tf
+#define FONT_SMALL u8g2_font_4x6_tf
+
 U8G2_SSD1306_128X64_NONAME_F_HW_I2C dispA(U8G2_R0, U8X8_PIN_NONE);
 U8G2_SSD1306_128X64_NONAME_F_SW_I2C dispB(U8G2_R0, S_CL, S_DA, U8X8_PIN_NONE);
 
@@ -44,7 +47,7 @@ void setupDisp(DispCtx *dispCtx) {
     device->begin();
     device->setFontPosTop();
     device->clearBuffer();
-    device->setFont(u8g2_font_bytesize_tf);
+    device->setFont(FONT_NORMAL);
     fontMaxHeight = device->getAscent() - device->getDescent();
     dispCtx->fontMaxHeight = fontMaxHeight;
 }
@@ -54,7 +57,7 @@ void moveToLine(U8G2 *display, int8_t lineNum, int8_t x_offset = 0, int8_t y_off
 }
 
 bool printLine(DispCtx *dispCtx, String str) {
-    if (dispCtx->fontMaxHeight * dispCtx->currentLine > H) return false;
+    if ((dispCtx->currentLine + 1) * dispCtx->fontMaxHeight + 2 > H) return false;
     moveToLine(dispCtx->display, dispCtx->currentLine);
     dispCtx->display->print(str);
     (dispCtx->currentLine)++;
@@ -65,10 +68,52 @@ void pixel(DispCtx *dispCtx, int8_t x, int8_t y) {
     dispCtx->display->drawPixel(x, y);
 }
 
-void hCurve(DispCtx *dispCtx, int8_t *yArray) {
-    for (int8_t i = 0; i < W; ++i) {
-        pixel(dispCtx, i, yArray[i]);
+void hCurve(DispCtx *dispCtx, int8_t *yArray, int16_t len = W) {
+    if (len == 1) pixel(dispCtx, 0, yArray[0]);
+    for (int16_t i = 1; i < len; ++i) {
+        dispCtx->display->drawLine(i - 1, yArray[i - 1], i, yArray[i]);
     }
+}
+
+// history
+struct CurveBuf {
+    float values[W];
+    int16_t len;
+    float span;
+    float low;
+    float high;
+};
+
+void resetCurve(CurveBuf *curve, float span) {
+    curve->len = 0;
+    curve->span = span;
+}
+
+void pushCurve(CurveBuf *curve, float v) {
+    if (curve->len == 0) {
+        curve->low = v;
+        curve->high = v + curve->span;
+    }
+    if (curve->len == W) {
+        memmove(curve->values, curve->values + 1, (W - 1) * sizeof(float));
+        curve->len--;
+    }
+    curve->values[curve->len++] = v;
+    curve->low = min(curve->low, v);
+    curve->high = max(curve->high, v);
+}
+
+void drawCurve(DispCtx *dispCtx, CurveBuf *curve, int8_t top, int8_t bottom) {
+    int8_t yArray[W];
+    for (int16_t i = 0; i < curve->len; ++i) {
+        yArray[i] = bottom - (curve->values[i] - curve->low) / (curve->high - curve->low) * (bottom - top);
+    }
+    if (curve->len > 0) hCurve(dispCtx, yArray, curve->len);
+}
+
+void setFont(DispCtx *dispCtx, const uint8_t *font) {
+    dispCtx->display->setFont(font);
+    dispCtx->fontMaxHeight = dispCtx->display->getAscent() - dispCtx->display->getDescent();
 }
 
 void printCenter(DispCtx *dispCtx, int8_t y, String str) {

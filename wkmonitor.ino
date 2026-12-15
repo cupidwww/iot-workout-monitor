@@ -7,6 +7,7 @@
 #include "task.h"
 #include "predefined.h"
 #include "datetime.h"
+#include "effort.h"
 
 int micMin = (1 << ANALOG_PIN_RESOLUTION) - 1;
 int micMax = 0;
@@ -31,6 +32,8 @@ int micPeakDisplay = 0;
 float co2, co2_temp, co2_humid;
 bool co2HasSample = false;
 float co2Record, co2Rate;
+Effort effort;
+CurveBuf co2Curve;
 
 bool isTimeToRun(Task *task) {
     return (millis() - task->lastExec) >= task->period;
@@ -94,6 +97,11 @@ void readCo2() {
     co2_humid = rh;
     co2HasSample = true;
     lastCo2 = millis();
+    pushCo2(&effort, co2);
+    if (ctx == CTX_STARTED) {
+        addKcal(&effort);
+        pushCurve(&co2Curve, co2);
+    }
 }
 
 void dhtTask() {
@@ -117,6 +125,10 @@ void micTask() {
     // avoid clicking events too fast
     if (digitalRead(BUTTON_PIN) == LOW && (millis() - lastBtnPressed) >= 500) {
         nextCtx(); // update display context
+        if (ctx == CTX_STARTED) {
+            startEffort(&effort);
+            resetCurve(&co2Curve, CO2_CURVE_SPAN);
+        }
         lastBtnPressed = millis();
     }
 }
@@ -136,28 +148,38 @@ void displayTask() {
     int8_t textTop;
     switch (ctx) {
     case CTX_IDLE:
-        getDateTime(&dt);
         clear(da);
-        roundFrame(da, IDLE_FRAME_MARGIN, IDLE_FRAME_RADIUS);
-        textTop = (H - 2 * da->fontMaxHeight - IDLE_LINE_GAP) / 2;
-        printCenter(da, textTop, formatTime(&dt));
-        printCenter(da, textTop + da->fontMaxHeight + IDLE_LINE_GAP, formatDate(&dt));
+        printLine(da, String("T: ") + String(co2_temp, 0) + " C  H: " + String(co2_humid, 0) + " %");
+        if (co2HasSample) {
+            printLine(da, String("CO2: ") + String(co2, 0) + " ppm");
+        } else {
+            printLine(da, "CO2: Measuring...");
+        }
+        printLine(da, "Mic: connected");
         send(da);
 
+        getDateTime(&dt);
         clear(db);
-        printLine(db, String("T: ") + String(co2_temp, 0) + " C  H: " + String(co2_humid, 0) + " %");
-        if (co2HasSample) {
-            printLine(db, String("CO2: ") + String(co2, 0) + " ppm");
-        } else {
-            printLine(db, "CO2: Measuring...");
-        }
-        printLine(db, "Mic: connected");
+        roundFrame(db, IDLE_FRAME_MARGIN, IDLE_FRAME_RADIUS);
+        textTop = (H - 2 * db->fontMaxHeight - LINE_GAP) / 2;
+        printCenter(db, textTop, formatTime(&dt));
+        printCenter(db, textTop + db->fontMaxHeight + LINE_GAP, formatDate(&dt));
         send(db);
         break;
     case CTX_STARTED:
-        clear(&dispACtx);
-        printLine(&dispACtx, String("started"));
-        send(&dispACtx);
+        clear(da);
+        printLine(da, String("CO2: ") + String(co2, 0) + " ppm");
+        printLine(da, String("Kcal: ") + String(effort.kcal, 1));
+        drawCurve(da, &co2Curve, da->currentLine * da->fontMaxHeight + 2 + CURVE_GAP, H - 1);
+        send(da);
+
+        clear(db);
+        printCenter(db, 2, "EXERCISING");
+        printCenter(db, 2 + db->fontMaxHeight + LINE_GAP, formatElapsed(millis() - effort.startTime));
+        setFont(db, FONT_SMALL);
+        printCenter(db, H - db->fontMaxHeight, String("Estimated Effort (METs): ") + (effort.hasGen ? String(effort.mets, 1) : String("--")));
+        setFont(db, FONT_NORMAL);
+        send(db);
         break;
     case CTX_ENDED:
         break;

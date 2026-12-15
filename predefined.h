@@ -9,7 +9,20 @@
 
 #define IDLE_FRAME_MARGIN 2
 #define IDLE_FRAME_RADIUS 4
-#define IDLE_LINE_GAP 4
+#define LINE_GAP 4
+#define CURVE_GAP 2
+
+// effort estimation
+#define ROOM_VOLUME 30.0f // m3
+#define CO2_OUTDOOR 420.0f // ppm
+#define AIR_CHANGE_RATE (0.5f / 3600.0f) // 1/s, decay test
+#define G_REST 0.27f // L/min, typical adult at rest
+#define RER 0.85f
+#define KCAL_PER_L_O2 4.9f
+#define CO2_WINDOW 60000UL // ms
+#define CO2_MIN_SAMPLES 5
+#define CO2_BUF_SIZE 32
+#define CO2_CURVE_SPAN 1000.0f // ppm
 
 #define BUTTON_PIN 3
 #define DHT_PIN 2
